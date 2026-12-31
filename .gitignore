@@ -7,3 +7,5 @@ result-*
 .pre-commit-config.yaml
 # voltaic gen/check write signature sidecars next to the source.
 *.vlt.sig
+# moon: task hashes, outputs and the shared worktree cache.
+.moon/cache/

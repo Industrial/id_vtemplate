@@ -11,10 +11,10 @@ in
     inherit (manifest) version;
     src = lib.fileset.toSource {
       root = ../.;
-      fileset = lib.fileset.unions [../Cargo.toml ../Cargo.lock ../build.rs ../src ../tests];
+      fileset = lib.fileset.unions [../Cargo.toml ../Cargo.lock ../build.rs ../src ../spec ../tests];
     };
     cargoLock.lockFile = ../Cargo.lock;
-    # The tests are the Voltaic `test` blocks and the binary itself (tests/vlt/cli.vlt).
+    # The tests are the scenarios: each module's (spec/unit) and the binary's (spec/e2e).
     doCheck = true;
     meta = {
       inherit (manifest) description;

@@ -2,8 +2,9 @@
 -- edge: one layer that provides them, and `start`, which runs the program and
 -- returns the status it set.
 --
--- This is the only file that touches the machine. Its tests run against the
--- real machine; the program is tested on in-memory capabilities in `app.vlt`.
+-- This is the only file that touches the machine. Its scenarios (spec/unit/live.vlt)
+-- run against the real machine, and spec/e2e/cli.vlt runs the binary; the program
+-- is tested on in-memory capabilities in spec/unit/app.vlt.
 
 import std::io::Write
 import std::process::ExitCode
@@ -15,7 +16,7 @@ import id_effect::{Effect, Layer, Never, sync}
 import crate::app::program
 import crate::ports::{AppEnv, Exit, Exiting, Printer, Stderr, Stdout, env}
 
--- A program that dies (a panic) never sets a status: it exits with this.
+-- | A program that dies (a panic) never sets a status: it exits with this.
 pub const DIED : u8 = 101
 
 -- Written whole; a closed pipe is not worth a panic.
@@ -48,7 +49,7 @@ instance Exiting LiveExit
     kept = Arc::clone $ &it.code
     sync $ move \-> kept.store code Ordering::SeqCst
 
--- The live environment, its status kept in `code`.
+-- | The live environment, its status kept in `code`.
 pub layer : Arc AtomicU8 -> Layer AppEnv Never
 layer code = Layer::succeed $ env (Stdout {
   inner = Arc::new StdoutPrinter,
@@ -60,23 +61,10 @@ layer code = Layer::succeed $ env (Stdout {
   }),
 })
 
--- The program, on the live environment, with this process's arguments.
+-- | The program, on the live environment, with this process's arguments.
 pub start : ExitCode
 start =
   code = Arc::new $ AtomicU8::new DIED
   args = ((std::env::args_os ()).skip 1).map (\a -> a.to_string_lossy ().into_owned ())
   _ran = ((program $ args.collect ()).provide_layer (layer $ Arc::clone $ &code)).block_on ()
   ExitCode::from $ code.load Ordering::SeqCst
-
-test "the live capabilities print and keep the status"
-  out = (StdoutPrinter.print (String::new ())).block_on ()
-  assert! \-> matches!(out, id_effect::Exit::Success(()))
-  err = (StderrPrinter.print (String::new ())).block_on ()
-  assert! \-> matches!(err, id_effect::Exit::Success(()))
-  code = Arc::new $ AtomicU8::new DIED
-  kept = LiveExit {
-    code = Arc::clone $ &code,
-  }
-  set = (kept.exit 3).block_on ()
-  assert! \-> matches!(set, id_effect::Exit::Success(()))
-  assert_eq! \-> code.load Ordering::SeqCst \-> 3

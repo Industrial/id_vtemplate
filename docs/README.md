@@ -9,6 +9,7 @@ Every fill marker (an HTML comment, `fill`) is a part still to write: `devenv sh
 |------|-----------------|
 | [design.md](design.md) | Why the tool is shaped as it is: its decisions, capabilities and edges |
 | [scenarios.md](scenarios.md) | How the tests are written and run: worlds, steps, specs |
+| [MIGRATING.md](MIGRATING.md) | How an existing id_v* repository moves to scenarios, docs and the seven checks, step by step |
 
 ## Reference
 

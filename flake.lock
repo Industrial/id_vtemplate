@@ -8,17 +8,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1798682220,
-        "narHash": "sha256-d98yag3tCP5xEV6afwojTEFzUpg7fUTkP1aLTxH5JkE=",
+        "lastModified": 1798684737,
+        "narHash": "sha256-2lFbmmZO6ABkxuj0YcQtulVzRqWg/Mzqjd9ymZQo97A=",
         "owner": "Industrial",
         "repo": "id_vbdd",
-        "rev": "fe5b84b1e76509f399d13604fc5d921d24364bf4",
+        "rev": "37b78f573c7d9f01cb1dd35109ae2845908a5311",
         "type": "github"
       },
       "original": {
         "owner": "Industrial",
+        "ref": "v0.4.0",
         "repo": "id_vbdd",
-        "rev": "fe5b84b1e76509f399d13604fc5d921d24364bf4",
         "type": "github"
       }
     },

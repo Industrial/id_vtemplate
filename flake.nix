@@ -17,7 +17,7 @@
   # The scenarios' tool, `vbdd` (lint, convert, mutants), for devenv.nix's `lint` and
   # the git hooks, the same way. The crate itself comes from crates.io (Cargo.toml).
   inputs.id_vbdd = {
-    url = "github:Industrial/id_vbdd/fe5b84b1e76509f399d13604fc5d921d24364bf4";
+    url = "github:Industrial/id_vbdd/v0.4.0";
     inputs.nixpkgs.follows = "nixpkgs";
   };
 

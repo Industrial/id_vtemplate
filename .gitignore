@@ -5,3 +5,5 @@ result-*
 .devenv.flake.nix
 .direnv/
 .pre-commit-config.yaml
+# voltaic gen/check write signature sidecars next to the source.
+*.vlt.sig

@@ -26,8 +26,9 @@ stateDiagram-v2
   baseline --> fmt: PR 1 (style), proven with voltaic hash --normalised
   fmt --> docs: PR 2, bin/same-codegen empty
   docs --> bdd: PR 3, bin/same-codegen empty
-  bdd --> seam: only if 95% needs a capability seam
-  bdd --> ruleset: once main passes all seven
+  bdd --> moon: PR 4, the gates as cached moon tasks
+  moon --> seam: only if 95% needs a capability seam
+  moon --> ruleset: once main passes all seven
   seam --> ruleset
   ruleset --> [*]: equilibrium doctor
 ```
@@ -294,7 +295,68 @@ build slots, even after `touch build.rs`. The error was `couldn't find file
 `cargo clean -p <crate>` inside the slot fixed it. The same thing happened in the hook's slot on
 the first commit.
 
-## 5. Seam (only if 95% needs it)
+## 5. PR 4: moon, the gates cached across worktrees
+
+The gates become [moon](https://moonrepo.dev) tasks, and moon shares its cache between every
+git worktree of a checkout. A gate whose inputs have not changed since a run anywhere on the
+machine (the main checkout, another agent's worktree) is replayed, output included, instead of
+run again. A fresh worktree then no longer starts cold. A repository migrated before this step
+existed gets it as a PR of its own.
+
+| File | Change |
+|------|--------|
+| `.moon/workspace.yml` | copied from the template as it is: the one project `repo`, the hasher's ignore patterns, `casOutputsCache` and `unstable_sharedWorktreeCache` |
+| `moon.yml` | copied from the template. Then make each task's `script` the repository's own devenv script body, word for word (voomkiller's `lint` runs `vbdd lint --docs .` where the template runs `--docs src`). A script that reads a file outside the `sources`, `tree` and `toolchain` groups, such as a fixture or a NixOS test under `nix/`, needs that file in its `inputs`. A gate that reads the network or the host gets `options: { cache: false }` |
+| `devenv.nix` | the template's `moon` derivation, `moon` in `packages`, and `MOON_BASE = "HEAD"` in `env`. Each gate script becomes `exec moon run repo:<gate>`; `bdd` keeps `if [ $# -gt 0 ]; then export VBDD_SCENARIO="$1"; fi`, and `$VBDD_SCENARIO` is an input of the task, so each glob is cached on its own. The `bdd-fast` hook runs `${moon}/bin/moon run repo:test` in place of `cargo test --lib -q` |
+| `.gitignore` | `.moon/cache/` |
+| `AGENTS.md`, `README.md` | the template's moon paragraph under the commands, and the `moon.yml` row in the layout table |
+
+CI, the job names and the ruleset do not change: the jobs still run `devenv shell -- <gate>`,
+which now runs the gate through moon. A runner starts with an empty cache, so CI runs every
+gate in full, as before.
+
+moon's input globs do not consult `.gitignore`. A `**/*` input hashed `target/`, `.devenv/` and
+moon's own logs on the pilot, so two checkouts never shared a hash. Name inputs by directory,
+as the template's groups do, and keep the workspace's `ignorePatterns` (with their leading
+`**/`: `target/**` alone matched nothing).
+
+Prove the cache across two worktrees before the push. A worktree of the real checkout would
+rewrite the shared `.git/hooks` when devenv starts in it, so use a throwaway clone and a
+worktree of that:
+
+```sh
+git clone -q --branch <branch> . ../id_vfoo-probe
+git -C ../id_vfoo-probe worktree add -q --detach ../id_vfoo-probe-b HEAD
+for w in ../id_vfoo-probe ../id_vfoo-probe-b; do
+  (cd $w && for g in check bdd lint coverage 'moon run repo:test' check-nix; do
+    build-slot.sh devenv shell -- $g 2>&1 | grep -E 'Tasks:|cached'; done)
+done
+rm -rf ../id_vfoo-probe ../id_vfoo-probe-b
+```
+
+In the second worktree every gate must say `Tasks: 1 completed (1 cached)`. When one does not,
+`moon hash <left> <right>` (the hashes are in `.moon/cache/states/repo/<gate>/lastRun.json` of
+each worktree) names the input that differs.
+
+Without `MOON_BASE`, every CI job failed on the pilot's first push: in CI moon looks up the
+changed files against `GITHUB_BASE_REF`, and `git diff main HEAD` fails on the shallow clone
+`actions/checkout` makes (`fatal: ambiguous argument 'main'`). Reproduce it locally with a
+`git clone --depth 1 --branch <branch> file://$PWD` and `CI=true GITHUB_ACTIONS=true
+GITHUB_EVENT_NAME=pull_request GITHUB_BASE_REF=main GITHUB_SHA=$(git rev-parse HEAD)` in front of
+`devenv shell -- lint`. A gate requested by name runs whatever changed, so comparing HEAD with
+itself costs nothing.
+moon reports a failing script by its first word (`Process set failed`), so read the gate's own
+output above that line. `moon run repo:<gate> --force` re-runs a gate whatever the cache
+holds.
+
+On voomkiller ([#31](https://github.com/Industrial/id_voomkiller/pull/31)), moon's own task
+times were, cold in the clone and then in its second worktree: `check` 31.0 s and 37 ms, `bdd`
+4.5 s and 23 ms, `coverage` 19.3 s and 16 ms (`target/cov.txt` restored), `test` 2.9 s and
+16 ms, `lint` 42 ms and 21 ms, `check-nix` 3.1 s (warm store) and 13 ms. The first attempt used
+`**/*.{vlt,rs,md}` for `lint` and `**/*` for `check-nix`; neither ever hit in the second
+worktree, for the `.gitignore` reason above.
+
+## 6. Seam (only if 95% needs it)
 
 voomkiller did not need a seam: it was at 100% before and after. For a repository that does:
 
@@ -304,7 +366,7 @@ voomkiller did not need a seam: it was at 100% before and after. For a repositor
   diff line by line.
 - Live-critical tools also record an id_vledger replay verdict.
 
-## 6. Ruleset and doctor (R-AC8, R-AC10)
+## 7. Ruleset and doctor (R-AC8, R-AC10)
 
 Do this only once `main` passes all seven checks, that is, once the bdd PR has merged with `bdd`
 and `lint` green:
@@ -332,7 +394,7 @@ calling it a failure.
 > You migrate Industrial/<repo> to scenarios. Read id_vtemplate's docs/MIGRATING.md and follow it
 > step by step; the repo leaf standard (R-AC1..R-AC10) is the AC. Clone into
 > /data/Code/rust/<repo>, and keep the baseline and logs in $HOME/.dotfiles/.tmp/bdd/<repo>/.
-> Capture the baseline before any change. Then open three PRs in order, each merged before the
+> Capture the baseline before any change. Then open four PRs in order, each merged before the
 > next is pushed:
 >
 > 1. `voltaic fmt` on src, with the `voltaic hash --normalised` proof and bin/same-codegen.
@@ -342,13 +404,17 @@ calling it a failure.
 >    repeated tests) and the README `--help` scenario. Coverage must be ≥ 95 with the remapped
 >    baseline met. `vbdd mutants --sample 20 --seed <PR#>` must kill ≥ 90%; list each survivor
 >    with "equivalent because …" or kill it. same-codegen must be empty.
+> 4. moon: `.moon/workspace.yml` and `moon.yml` from the template, the devenv scripts and the
+>    bdd-fast hook through `moon run repo:<gate>`, the commands unchanged. Every gate must report
+>    `(1 cached)` in a second worktree of a throwaway clone.
 >
 > Only after that, run `bin/onboard Industrial/<repo>` and `equilibrium doctor`. Run every
 > cargo/nix command through build-slot.sh. Use the Industrial GH_TOKEN only, and push workflow
 > files over ssh. No root, no host switch, no tags or releases. Work locally first: CI confirms,
 > it is not the test loop. Record each gate with `maestro evidence record`. Report the PR links,
 > CI, coverage against the baseline, same-codegen for each PR (and the hash proof), the mutants
-> score, and the ruleset and doctor output.
+> score, the moon cache proof (each gate's time cold and in the second worktree), and the
+> ruleset and doctor output.
 
 ## Time, measured on the pilot
 
@@ -365,6 +431,7 @@ Agent wall clock on drakkar with warm shared targets, CI not counted:
 | the whole bdd step (sync to committed) | ≈ 11 min | ≈ 12 s |
 | `vbdd mutants`, 20 mutants, full `cargo test`, with the timeout | ≈ 5 min per run (3 runs: two hung, one more after the new rows) | |
 | from clone to the bdd branch ready to push | ≈ 60 min | ≈ 1 min |
+| moon PR (files from the template, the two-worktree proof) | ≈ 10 min | |
 
 The mission estimated about 1 agent-hour per 10–15 tests. That is pessimistic for a repository
 that already has fakes behind capabilities and full coverage. The pilot spent seconds per test,

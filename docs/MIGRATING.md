@@ -307,7 +307,7 @@ existed gets it as a PR of its own.
 |------|--------|
 | `.moon/workspace.yml` | copied from the template as it is: the one project `repo`, the hasher's ignore patterns, `casOutputsCache` and `unstable_sharedWorktreeCache` |
 | `moon.yml` | copied from the template. Then make each task's `script` the repository's own devenv script body, word for word (voomkiller's `lint` runs `vbdd lint --docs .` where the template runs `--docs src`). A script that reads a file outside the `sources`, `tree` and `toolchain` groups, such as a fixture or a NixOS test under `nix/`, needs that file in its `inputs`. A gate that reads the network or the host gets `options: { cache: false }` |
-| `devenv.nix` | the template's `moon` derivation and `moon` in `packages`. Each gate script becomes `exec moon run repo:<gate>`; `bdd` keeps `if [ $# -gt 0 ]; then export VBDD_SCENARIO="$1"; fi`, and `$VBDD_SCENARIO` is an input of the task, so each glob is cached on its own. The `bdd-fast` hook runs `${moon}/bin/moon run repo:test` in place of `cargo test --lib -q` |
+| `devenv.nix` | the template's `moon` derivation, `moon` in `packages`, and `MOON_BASE = "HEAD"` in `env`. Each gate script becomes `exec moon run repo:<gate>`; `bdd` keeps `if [ $# -gt 0 ]; then export VBDD_SCENARIO="$1"; fi`, and `$VBDD_SCENARIO` is an input of the task, so each glob is cached on its own. The `bdd-fast` hook runs `${moon}/bin/moon run repo:test` in place of `cargo test --lib -q` |
 | `.gitignore` | `.moon/cache/` |
 | `AGENTS.md`, `README.md` | the template's moon paragraph under the commands, and the `moon.yml` row in the layout table |
 
@@ -338,6 +338,13 @@ In the second worktree every gate must say `Tasks: 1 completed (1 cached)`. When
 `moon hash <left> <right>` (the hashes are in `.moon/cache/states/repo/<gate>/lastRun.json` of
 each worktree) names the input that differs.
 
+Without `MOON_BASE`, every CI job failed on the pilot's first push: in CI moon looks up the
+changed files against `GITHUB_BASE_REF`, and `git diff main HEAD` fails on the shallow clone
+`actions/checkout` makes (`fatal: ambiguous argument 'main'`). Reproduce it locally with a
+`git clone --depth 1 --branch <branch> file://$PWD` and `CI=true GITHUB_ACTIONS=true
+GITHUB_EVENT_NAME=pull_request GITHUB_BASE_REF=main GITHUB_SHA=$(git rev-parse HEAD)` in front of
+`devenv shell -- lint`. A gate requested by name runs whatever changed, so comparing HEAD with
+itself costs nothing.
 moon reports a failing script by its first word (`Process set failed`), so read the gate's own
 output above that line. `moon run repo:<gate> --force` re-runs a gate whatever the cache
 holds.

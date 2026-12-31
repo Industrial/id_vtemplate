@@ -92,6 +92,10 @@ devenv shell -- coverage    # cargo llvm-cov, then id_vcov check against coverag
 devenv test                 # check and check-nix: the CI gate
 ```
 
+Each of these is a [moon](https://moonrepo.dev) task (`moon.yml`). A gate whose inputs have
+not changed since a run in this checkout, or in any git worktree of it, is replayed from moon's
+cache instead of run again.
+
 The documentation is indexed in [docs/README.md](docs/README.md); how the tests are
 written is [docs/scenarios.md](docs/scenarios.md).
 

@@ -23,19 +23,19 @@ data StdoutPrinter = StdoutPrinter
 
 instance Printer StdoutPrinter
   print : &Self -> String -> Effect () Never
-  print it text = sync $ move \-> written (std::io::stdout ().lock ()) text
+  print it text = sync $ move \-> written ((std::io::stdout ()).lock ()) text
 
 data StderrPrinter = StderrPrinter
 
 instance Printer StderrPrinter
   print : &Self -> String -> Effect () Never
-  print it text = sync $ move \-> written (std::io::stderr ().lock ()) text
+  print it text = sync $ move \-> written ((std::io::stderr ()).lock ()) text
 
 written : given <W: Write> W -> String -> ()
 written sink text =
   mut sink = sink
   (sink.write_all (text.as_bytes ())).ok ()
-  (sink.flush ()).ok ()
+  sink.flush ().ok ()
   ()
 
 -- The status, kept for `start` to return.
@@ -65,7 +65,7 @@ pub start : ExitCode
 start =
   code = Arc::new $ AtomicU8::new DIED
   args = ((std::env::args_os ()).skip 1).map (\a -> a.to_string_lossy ().into_owned ())
-  _ran = ((program (args.collect ())).provide_layer (layer (Arc::clone $ &code))).block_on ()
+  _ran = ((program $ args.collect ()).provide_layer (layer $ Arc::clone $ &code)).block_on ()
   ExitCode::from $ code.load Ordering::SeqCst
 
 test "the live capabilities print and keep the status"

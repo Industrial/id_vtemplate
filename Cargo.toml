@@ -1,6 +1,6 @@
 [package]
 name = "id_vtemplate"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 authors = ["Industrial"]
 description = "The id_v* repository template: a minimal Voltaic program on id_effect, with its flake, devenv, CI and release workflow"

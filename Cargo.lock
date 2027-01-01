@@ -358,9 +358,9 @@ dependencies = [
 
 [[package]]
 name = "id_vbdd"
-version = "0.4.0"
+version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "51bb28695519efe797106be936cf84bf75819b944559836dee8f8fdb15aa41e4"
+checksum = "a40799302ae63de25e5590295596a946326b949d6ef7db64b4d0e5dc2b1bb395"
 dependencies = [
  "voltaic-diag",
  "voltaic-driver",

@@ -16,6 +16,12 @@ Every test is an id_vbdd scenario, and the template carries the gates for it:
 - `docs/` (index `docs/README.md`), and README.md/AGENTS.md sections with fill markers
   for a new tool to write (`devenv shell -- docs` lists those left).
 
+## 0.2.4
+
+### Fixes and other changes
+
+- chore(deps): bump 6 dependencies to their latest releases (#15) (c0a6521)
+
 ## 0.2.3
 
 ### Fixes and other changes
